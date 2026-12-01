@@ -247,8 +247,10 @@ var CONFIG = { tripName: 'Trip Photos', appUrl: location.origin + location.pathn
 <script>
 (function(){
   'use strict';
-  var CHUNK = 8 * 1024 * 1024;          // 8 MB (multiple of 256 KB, required by Drive)
-  var PARALLEL = 2;
+  var DIRECT_CHUNK = 16 * 1024 * 1024;  // 16 MB per request straight to Drive (multiple of 256 KB)
+  var CHUNK = 8 * 1024 * 1024;          // 8 MB for the fallback relay
+  var PARALLEL = 3;                     // files uploading at the same time
+  var useDirect = true;
   var $ = function(id){ return document.getElementById(id); };
 
   // ---------- storage ----------
@@ -274,7 +276,8 @@ var CONFIG = { tripName: 'Trip Photos', appUrl: location.origin + location.pathn
   function initial(name){ return (String(name).trim()[0] || '?').toUpperCase(); }
   function thumbUrl(id, w){ return 'https://drive.google.com/thumbnail?id=' + id + '&sz=w' + (w || 400); }
   function fullUrl(id){ return 'https://lh3.googleusercontent.com/d/' + id + '=w2048'; }
-  function dlUrl(id){ return 'https://drive.google.com/uc?export=download&id=' + id; }
+  // Original file, straight from Google (confirm=t skips Drive's "too large to scan" page for big videos)
+  function dlUrl(id){ return 'https://drive.usercontent.google.com/download?id=' + id + '&export=download&confirm=t'; }
   function viewUrl(id){ return 'https://drive.google.com/file/d/' + id + '/view'; }
   function dur(ms){ var s = Math.round(ms / 1000), m = Math.floor(s / 60); s = s % 60; return m + ':' + (s < 10 ? '0' : '') + s; }
   function dayKey(d){ return d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate(); }
@@ -470,27 +473,83 @@ var CONFIG = { tripName: 'Trip Photos', appUrl: location.origin + location.pathn
     });
   }
 
+  // ---- Direct-to-Drive transfer (full speed: the phone talks to Google Drive itself) ----
+  function xput(url, blob, range, onProg){
+    return new Promise(function(res){
+      var x = new XMLHttpRequest();
+      x.open('PUT', url);
+      x.setRequestHeader('Content-Range', range);
+      if (onProg && x.upload) x.upload.onprogress = function(e){ onProg(e.loaded); };
+      x.onload = function(){ res({ st: x.status, range: x.getResponseHeader('Range'), body: x.responseText }); };
+      x.onerror = x.ontimeout = function(){ res({ st: 0 }); };
+      x.send(blob);
+    });
+  }
+  function nextFromRange(r){ return r ? Number(String(r).split('-')[1]) + 1 : 0; }
+
+  async function directUpload(t, url){
+    var f = t.file, offset = 0, fails = 0;
+    while (true) {
+      var end = Math.min(offset + DIRECT_CHUNK, f.size);
+      var base = offset;
+      var r = await xput(url, f.slice(offset, end), 'bytes ' + offset + '-' + (end - 1) + '/' + f.size,
+        function(n){ t.progress = Math.min(base + n, f.size) / f.size; renderQueue(); });
+      if (r.st === 200 || r.st === 201) {
+        var id = JSON.parse(r.body).id;
+        return await retry(function(){ return call('finishUpload', id); }, 5);
+      }
+      if (r.st === 308) { offset = nextFromRange(r.range); fails = 0; t.progress = offset / f.size; renderQueue(); continue; }
+      if (r.st === 404 || r.st === 410) throw new Error('EXPIRED');
+      if (r.st === 0 && offset === 0 && fails === 0 && navigator.onLine !== false) {
+        // Could be a blocked connection rather than bad signal: let the caller fall back to the relay.
+        var probe = await xput(url, null, 'bytes */' + f.size);
+        if (probe.st === 0) throw new Error('NODIRECT');
+      }
+      if (++fails > 8) throw new Error('Upload failed');
+      await sleep(Math.min(1500 * fails, 10000));
+      // Ask Drive how much it already has, then carry on from there.
+      var s = await xput(url, null, 'bytes */' + f.size);
+      if (s.st === 308) offset = nextFromRange(s.range);
+      else if (s.st === 200 || s.st === 201) { var id2 = JSON.parse(s.body).id; return await retry(function(){ return call('finishUpload', id2); }, 5); }
+      else if (s.st === 404 || s.st === 410) throw new Error('EXPIRED');
+    }
+  }
+
+  // ---- Fallback: relay through the script (slower; only used if direct upload is blocked) ----
+  async function relayUpload(t, url){
+    var f = t.file, offset = 0, fails = 0;
+    while (true) {
+      var r;
+      try {
+        var b64 = await toB64(f.slice(offset, Math.min(offset + CHUNK, f.size)));
+        r = await call('uploadChunk', url, b64, offset, f.size);
+        fails = 0;
+      } catch (err) {
+        if (/EXPIRED/.test(err.message)) throw err;
+        if (++fails > 6) throw err;
+        await sleep(1500 * fails);
+        r = await retry(function(){ return call('uploadStatus', url, f.size); }, 4);
+      }
+      if (r.done) return r.file;
+      offset = r.next; t.progress = offset / f.size; renderQueue();
+    }
+  }
+
   async function runTask(t){
     var f = t.file;
     t.status = 'uploading'; t.progress = 0; t.error = ''; renderQueue();
     try {
-      var s = await retry(function(){ return call('startUpload', { name: f.name, mimeType: f.type, size: f.size, uploader: myName, deviceId: deviceId, takenAt: f.lastModified || Date.now() }); }, 4);
-      if (s.duplicate) { t.status = 'dup'; t.progress = 1; upsert(s.file); render(); return; }
-      var url = s.url, offset = 0, fails = 0;
-      while (true) {
-        var r;
+      for (var attempt = 0; ; attempt++) {
+        var s = await retry(function(){ return call('startUpload', { name: f.name, mimeType: f.type, size: f.size, uploader: myName, deviceId: deviceId, takenAt: f.lastModified || Date.now(), origin: useDirect ? location.origin : '' }); }, 4);
+        if (s.duplicate) { t.status = 'dup'; t.progress = 1; upsert(s.file); render(); return; }
         try {
-          var b64 = await toB64(f.slice(offset, Math.min(offset + CHUNK, f.size)));
-          r = await call('uploadChunk', url, b64, offset, f.size);
-          fails = 0;
+          var file = useDirect ? await directUpload(t, s.url) : await relayUpload(t, s.url);
+          t.status = 'done'; t.progress = 1; upsert(file); batchAdded++; render(); return;
         } catch (err) {
-          if (/EXPIRED/.test(err.message)) throw err;
-          if (++fails > 6) throw err;
-          await sleep(1500 * fails);
-          r = await retry(function(){ return call('uploadStatus', url, f.size); }, 4);
+          if (err.message === 'NODIRECT') { useDirect = false; PARALLEL = 2; continue; }
+          if (err.message === 'EXPIRED' && attempt < 2) { t.progress = 0; continue; }
+          throw err;
         }
-        if (r.done) { t.status = 'done'; t.progress = 1; upsert(r.file); batchAdded++; render(); return; }
-        offset = r.next; t.progress = offset / f.size; renderQueue();
       }
     } catch (e) {
       t.status = 'failed';
