@@ -1,0 +1,718 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f6f5f2">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Trip Photos</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%23ff5a36'/%3E%3Ctext x='50' y='68' font-size='54' text-anchor='middle'%3E%F0%9F%93%B8%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#f6f5f2; --card:#fff; --ink:#18181b; --muted:#6b6b73; --line:#e6e4df;
+    --accent:#ff5a36; --accent-2:#ff8a3d; --accent-soft:#fff0eb; --ok:#16a34a; --bad:#dc2626;
+    --radius:16px; --safe-b:env(safe-area-inset-bottom,0px);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0}
+  a{color:inherit;text-decoration:none}
+  .hidden{display:none!important}
+
+  /* Header */
+  .top{padding:22px 18px 6px;max-width:1240px;margin:0 auto;display:flex;align-items:flex-start;gap:12px}
+  .top h1{font:700 26px/1.15 Poppins,Inter,sans-serif;margin:0;letter-spacing:-.3px}
+  .top .stats{color:var(--muted);font-size:13.5px;margin-top:5px}
+  .top .grow{flex:1;min-width:0}
+  .iconbtn{display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 13px;border-radius:999px;background:var(--card);border:1px solid var(--line);font-weight:500;font-size:13.5px;white-space:nowrap}
+  .iconbtn svg{width:17px;height:17px}
+  .me{max-width:1240px;margin:0 auto;padding:4px 18px 0;color:var(--muted);font-size:13px}
+  .me button{color:var(--accent);font-weight:600}
+
+  /* Filters */
+  .bar{position:sticky;top:0;z-index:5;background:rgba(246,245,242,.92);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+  .chips{max-width:1240px;margin:0 auto;display:flex;gap:8px;overflow-x:auto;padding:12px 18px;scrollbar-width:none}
+  .chips::-webkit-scrollbar{display:none}
+  .chip{flex:none;display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 14px;border-radius:999px;background:var(--card);border:1px solid var(--line);font-size:13.5px;font-weight:500;white-space:nowrap}
+  .chip.on{background:var(--ink);border-color:var(--ink);color:#fff}
+  .chip .av{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:600;color:#fff;margin-left:-6px}
+  .chip .n{opacity:.55;font-size:12px}
+  .sep{flex:none;width:1px;background:var(--line);margin:6px 2px}
+
+  /* Gallery */
+  main{max-width:1240px;margin:0 auto;padding:0 0 130px}
+  .day h3{font:600 15px/1 Poppins,Inter,sans-serif;margin:18px 18px 10px;display:flex;align-items:baseline;gap:8px}
+  .day h3 span{font:500 12.5px Inter,sans-serif;color:var(--muted)}
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}
+  @media(min-width:640px){.grid{grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:6px;padding:0 18px}.tile{border-radius:10px}}
+  .tile{position:relative;aspect-ratio:1;background:#e9e7e2;overflow:hidden;display:block;width:100%}
+  .tile img{width:100%;height:100%;object-fit:cover;display:block;opacity:0;transition:opacity .25s}
+  .tile img.ld{opacity:1}
+  .tile.noimg img{display:none}
+  .tile.noimg::after{content:"";position:absolute;inset:0;background:center/34px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a8a49b' stroke-width='1.6'%3E%3Crect x='3' y='5' width='18' height='14' rx='2'/%3E%3Ccircle cx='9' cy='10' r='1.6'/%3E%3Cpath d='m21 16-5-5-8 8'/%3E%3C/svg%3E")}
+  .tile.vid.noimg::after{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a8a49b' stroke-width='1.6'%3E%3Crect x='3' y='6' width='13' height='12' rx='2'/%3E%3Cpath d='m16 10 5-3v10l-5-3'/%3E%3C/svg%3E")}
+  .badge{position:absolute;display:flex;align-items:center;gap:4px;color:#fff;font-size:11.5px;font-weight:600;text-shadow:0 1px 3px rgba(0,0,0,.5)}
+  .badge svg{width:14px;height:14px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.45))}
+  .badge.dur{right:6px;bottom:5px}
+  .badge.lk{left:6px;bottom:5px}
+  .tile .shade{position:absolute;inset:auto 0 0 0;height:36px;background:linear-gradient(transparent,rgba(0,0,0,.35))}
+
+  /* Empty */
+  .empty{text-align:center;padding:70px 24px 40px;max-width:420px;margin:0 auto}
+  .empty .art{width:92px;height:92px;border-radius:28px;margin:0 auto 18px;display:grid;place-items:center;background:linear-gradient(135deg,var(--accent),var(--accent-2));box-shadow:0 12px 30px rgba(255,90,54,.3)}
+  .empty .art svg{width:46px;height:46px;color:#fff}
+  .empty h2{font:600 20px Poppins,Inter,sans-serif;margin:0 0 6px}
+  .empty p{color:var(--muted);margin:0}
+  .loading{padding:60px 0;text-align:center;color:var(--muted)}
+
+  /* Add button */
+  .fab{position:fixed;z-index:20;left:50%;transform:translateX(-50%);bottom:calc(18px + var(--safe-b));display:flex;align-items:center;gap:10px;height:56px;padding:0 26px 0 20px;border-radius:999px;color:#fff;font-weight:600;font-size:16px;background:linear-gradient(135deg,var(--accent),var(--accent-2));box-shadow:0 10px 28px rgba(255,90,54,.42),0 2px 6px rgba(0,0,0,.12);white-space:nowrap}
+  .fab svg{width:22px;height:22px}
+  .fab:active{transform:translateX(-50%) scale(.97)}
+
+  /* Modal + sheets */
+  .scrim{position:fixed;inset:0;z-index:40;background:rgba(18,18,20,.45);display:flex;align-items:flex-end;justify-content:center;animation:fade .2s}
+  @media(min-width:640px){.scrim{align-items:center}}
+  .sheet{background:var(--card);width:100%;max-width:460px;border-radius:24px 24px 0 0;padding:22px 20px calc(20px + var(--safe-b));animation:up .25s cubic-bezier(.2,.8,.2,1);max-height:86vh;display:flex;flex-direction:column}
+  @media(min-width:640px){.sheet{border-radius:24px}}
+  .sheet h2{font:600 20px Poppins,Inter,sans-serif;margin:0 0 4px}
+  .sheet p.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+  .field{width:100%;height:50px;border-radius:14px;border:1.5px solid var(--line);padding:0 15px;font:500 16px Inter,sans-serif;outline:none;background:#fbfaf8}
+  .field:focus{border-color:var(--accent);background:#fff}
+  .btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:50px;border-radius:14px;font-weight:600;font-size:15.5px;margin-top:12px;background:var(--ink);color:#fff}
+  .btn.accent{background:linear-gradient(135deg,var(--accent),var(--accent-2))}
+  .btn.ghost{background:#f1efea;color:var(--ink)}
+  .btn svg{width:19px;height:19px}
+  @keyframes up{from{transform:translateY(30px);opacity:0}}
+  @keyframes fade{from{opacity:0}}
+
+  /* Upload panel */
+  .uphead{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+  .uphead .grow{flex:1}
+  .uphead h2{margin:0}
+  .uphead .small{color:var(--muted);font-size:13px}
+  .bigbar{height:8px;border-radius:9px;background:#f0eee9;overflow:hidden;margin-bottom:8px}
+  .bigbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--accent-2));border-radius:9px;transition:width .3s}
+  .note{font-size:12.5px;color:var(--muted);display:flex;gap:6px;align-items:center;margin-bottom:10px}
+  .qlist{overflow-y:auto;margin:0 -20px;padding:0 20px;flex:1;min-height:60px}
+  .qi{display:flex;align-items:center;gap:12px;padding:9px 0;border-top:1px solid #f1efea}
+  .qi .th{width:46px;height:46px;border-radius:10px;background:#efede8 center/cover;flex:none;display:grid;place-items:center;color:#a8a49b}
+  .qi .th svg{width:20px;height:20px}
+  .qi .info{flex:1;min-width:0}
+  .qi .nm{font-size:13.5px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .qi .st{font-size:12px;color:var(--muted);margin-top:2px}
+  .qi .pb{height:4px;border-radius:4px;background:#f0eee9;margin-top:6px;overflow:hidden}
+  .qi .pb i{display:block;height:100%;width:0;background:var(--accent);transition:width .3s}
+  .qi.done .st{color:var(--ok)} .qi.done .pb i{background:var(--ok)}
+  .qi.failed .st{color:var(--bad)}
+  .qi .retry{color:var(--accent);font-weight:600;font-size:13px;padding:6px}
+  .mini{position:fixed;z-index:21;left:50%;transform:translateX(-50%);bottom:calc(18px + var(--safe-b));background:var(--ink);color:#fff;border-radius:999px;height:52px;padding:0 20px 0 16px;display:flex;align-items:center;gap:12px;box-shadow:0 10px 28px rgba(0,0,0,.25);font-weight:500;font-size:14.5px;white-space:nowrap}
+  .ring{width:28px;height:28px}
+  .ring circle{fill:none;stroke-width:3.5}
+
+  /* Viewer */
+  .viewer{position:fixed;inset:0;z-index:50;background:#0b0b0c;color:#fff;display:flex;flex-direction:column;animation:fade .18s}
+  .vtop,.vbot{display:flex;align-items:center;gap:6px;padding:10px 10px;z-index:2}
+  .vtop{padding-top:max(10px,env(safe-area-inset-top))}
+  .vbot{justify-content:center;gap:4px;padding-bottom:calc(12px + var(--safe-b))}
+  .vtop .meta{flex:1;min-width:0;padding:0 6px}
+  .vtop .who{font-weight:600;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .vtop .when{font-size:12.5px;opacity:.65}
+  .vbtn{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:64px;padding:8px 10px;border-radius:14px;font-size:11.5px;color:#e9e9ea}
+  .vbtn:hover{background:rgba(255,255,255,.08)}
+  .vbtn svg{width:24px;height:24px}
+  .vbtn.liked svg{color:#ff4d6d;fill:#ff4d6d}
+  .round{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.08)}
+  .round svg{width:22px;height:22px}
+  .stage{flex:1;position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden;touch-action:pan-y}
+  .stage img{max-width:100%;max-height:100%;object-fit:contain;user-select:none;-webkit-user-drag:none}
+  .stage iframe{width:100%;height:100%;border:0;max-width:1100px}
+  .stage .lowres{position:absolute;max-width:100%;max-height:100%;object-fit:contain;filter:blur(6px);opacity:.6}
+  .nav{position:absolute;top:50%;transform:translateY(-50%);z-index:3;display:none}
+  @media(hover:hover){.nav{display:grid}}
+  .nav.l{left:12px}.nav.r{right:12px}
+  .spin{width:30px;height:30px;border:3px solid rgba(255,255,255,.2);border-top-color:#fff;border-radius:50%;animation:rot .8s linear infinite;position:absolute}
+  @keyframes rot{to{transform:rotate(360deg)}}
+
+  .toast{position:fixed;z-index:60;left:50%;top:calc(14px + env(safe-area-inset-top,0px));transform:translateX(-50%);background:var(--ink);color:#fff;padding:11px 18px;border-radius:12px;font-size:14px;font-weight:500;box-shadow:0 8px 24px rgba(0,0,0,.2);animation:up .2s;max-width:90vw;text-align:center}
+  .linkbox{display:flex;gap:8px}
+  .linkbox .field{font-size:13px;height:46px}
+  .linkbox .btn{width:auto;padding:0 18px;margin:0;height:46px}
+  .wa{background:#25d366}
+  .drop{position:fixed;inset:0;z-index:70;background:rgba(255,90,54,.12);border:3px dashed var(--accent);display:grid;place-items:center;font:600 22px Poppins,sans-serif;color:var(--accent);pointer-events:none}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="grow">
+    <h1 id="title">Trip</h1>
+    <div class="stats" id="stats">&nbsp;</div>
+  </div>
+  <button class="iconbtn" id="inviteBtn" aria-label="Invite friends">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg>
+    <span>Invite</span>
+  </button>
+</header>
+<div class="me" id="meLine"></div>
+
+<div class="bar"><div class="chips" id="chips"></div></div>
+
+<main id="gallery"><div class="loading">Loading photos…</div></main>
+
+<button class="fab" id="addBtn">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+  Add photos &amp; videos
+</button>
+<button class="mini hidden" id="mini"></button>
+<input type="file" id="picker" accept="image/*,video/*" multiple hidden>
+
+<!-- Name -->
+<div class="scrim hidden" id="nameModal">
+  <div class="sheet">
+    <h2>Hi there! 👋</h2>
+    <p class="sub">What's your name? It shows next to the photos you share, so everyone knows who took them.</p>
+    <input class="field" id="nameInput" maxlength="30" placeholder="Your name" autocomplete="given-name">
+    <button class="btn accent" id="nameSave">Continue</button>
+  </div>
+</div>
+
+<!-- Upload panel -->
+<div class="scrim hidden" id="upModal">
+  <div class="sheet">
+    <div class="uphead">
+      <div class="grow"><h2 id="upTitle">Uploading</h2><div class="small" id="upSmall"></div></div>
+      <button class="round" style="background:#f1efea" id="upHide" aria-label="Minimise">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg>
+      </button>
+    </div>
+    <div class="bigbar"><i id="upBar"></i></div>
+    <div class="note" id="upNote">⏳ Keep this page open until uploads finish. You can keep browsing.</div>
+    <div class="qlist" id="qlist"></div>
+    <button class="btn ghost" id="upMore">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Add more
+    </button>
+  </div>
+</div>
+
+<!-- Invite -->
+<div class="scrim hidden" id="shareModal">
+  <div class="sheet">
+    <h2>Invite friends</h2>
+    <p class="sub">Anyone with this link can add and see the trip photos — no sign-in, and it won't use their storage.</p>
+    <div class="linkbox"><input class="field" id="linkField" readonly><button class="btn" id="copyBtn">Copy</button></div>
+    <a class="btn wa" id="waBtn" target="_blank" rel="noopener">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M17.5 14.4c-.3-.1-1.7-.8-2-.9-.3-.1-.5-.1-.7.1-.2.3-.8.9-.9 1.1-.2.2-.3.2-.6.1-.3-.1-1.2-.5-2.3-1.4-.9-.8-1.4-1.7-1.6-2-.2-.3 0-.5.1-.6l.4-.5c.2-.2.2-.3.3-.5.1-.2 0-.4 0-.5l-.9-2.2c-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.5.1-.8.4-.3.3-1 1-1 2.5s1.1 2.9 1.2 3.1c.1.2 2.1 3.2 5.1 4.5.7.3 1.3.5 1.7.6.7.2 1.4.2 1.900.1.6-.1 1.7-.7 2-1.4.2-.7.2-1.2.2-1.4-.1-.1-.3-.2-.6-.3zM12 2a10 10 0 0 0-8.6 15l-1.4 5 5.1-1.3A10 10 0 1 0 12 2z"/></svg>
+      Send on WhatsApp
+    </a>
+    <a class="btn ghost" id="folderBtn" target="_blank" rel="noopener">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+      Download everything (Google Drive)
+    </a>
+    <button class="btn ghost" data-close="shareModal">Close</button>
+  </div>
+</div>
+
+<!-- Viewer -->
+<div class="viewer hidden" id="viewer">
+  <div class="vtop">
+    <button class="round" id="vClose" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    <div class="meta"><div class="who" id="vWho"></div><div class="when" id="vWhen"></div></div>
+    <div style="font-size:13px;opacity:.6;padding-right:6px" id="vCount"></div>
+  </div>
+  <div class="stage" id="stage">
+    <button class="round nav l" id="vPrev" aria-label="Previous"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="m15 18-6-6 6-6"/></svg></button>
+    <div id="slide" style="width:100%;height:100%;display:flex;align-items:center;justify-content:center"></div>
+    <button class="round nav r" id="vNext" aria-label="Next"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="m9 18 6-6-6-6"/></svg></button>
+  </div>
+  <div class="vbot">
+    <button class="vbtn" id="vLike"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg><span id="vLikeN">Like</span></button>
+    <a class="vbtn" id="vDl" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>Download</a>
+    <a class="vbtn" id="vOpen" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14 21 3"/></svg>Full quality</a>
+    <button class="vbtn" id="vDel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg>Remove</button>
+  </div>
+</div>
+
+<div class="drop hidden" id="drop">Drop photos &amp; videos to add them</div>
+
+<script>
+// Your Google Apps Script web app (the storage + upload engine in your Google Drive)
+var API = 'https://script.google.com/macros/s/AKfycbyv5Z89wPeyzeECsDSzD8qEDYrwRxyjJwP4Fe1aKL0umKwVZdcjKdlqXAOy5tCtDQhDeg/exec';
+var CONFIG = { tripName: 'Trip Photos', appUrl: location.origin + location.pathname, folderUrl: '', initial: null };
+</script>
+<script>
+(function(){
+  'use strict';
+  var CHUNK = 8 * 1024 * 1024;          // 8 MB (multiple of 256 KB, required by Drive)
+  var PARALLEL = 2;
+  var $ = function(id){ return document.getElementById(id); };
+
+  // ---------- storage ----------
+  var mem = {};
+  function store(k, v){ try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch(e){ if (v === undefined) return mem[k] || null; mem[k] = v; } }
+  var deviceId = store('tp_device');
+  if (!deviceId) { deviceId = 'd' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36); store('tp_device', deviceId); }
+  var myName = store('tp_name') || '';
+
+  // ---------- server ----------
+  function call(fn){
+    var args = Array.prototype.slice.call(arguments, 1);
+    return fetch(API, { method: 'POST', body: JSON.stringify({ fn: fn, args: args }), credentials: 'omit', redirect: 'follow' })
+      .then(function(r){ if (!r.ok) throw new Error('Server busy (' + r.status + ')'); return r.json(); })
+      .then(function(j){ if (!j.ok) throw new Error(j.error || 'Something went wrong'); return j.result; });
+  }
+  function sleep(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
+
+  // ---------- helpers ----------
+  function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  var COLORS = ['#ff5a36','#7c5cff','#0ea5e9','#10b981','#f59e0b','#ec4899','#14b8a6','#6366f1','#ef4444','#84cc16'];
+  function colorFor(name){ var h = 0; for (var i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0; return COLORS[h % COLORS.length]; }
+  function initial(name){ return (String(name).trim()[0] || '?').toUpperCase(); }
+  function thumbUrl(id, w){ return 'https://drive.google.com/thumbnail?id=' + id + '&sz=w' + (w || 400); }
+  function fullUrl(id){ return 'https://lh3.googleusercontent.com/d/' + id + '=w2048'; }
+  function dlUrl(id){ return 'https://drive.google.com/uc?export=download&id=' + id; }
+  function viewUrl(id){ return 'https://drive.google.com/file/d/' + id + '/view'; }
+  function dur(ms){ var s = Math.round(ms / 1000), m = Math.floor(s / 60); s = s % 60; return m + ':' + (s < 10 ? '0' : '') + s; }
+  function dayKey(d){ return d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate(); }
+  function dayLabel(d){
+    var now = new Date(), y = new Date(now); y.setDate(now.getDate() - 1);
+    if (dayKey(d) === dayKey(now)) return 'Today';
+    if (dayKey(d) === dayKey(y)) return 'Yesterday';
+    return d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: d.getFullYear() === now.getFullYear() ? undefined : 'numeric' });
+  }
+  function when(d){ return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) + ' · ' + d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }); }
+  function plural(n, w){ return n + ' ' + w + (n === 1 ? '' : 's'); }
+  var toastT;
+  function toast(msg){
+    var el = $('toastEl'); if (el) el.remove();
+    el = document.createElement('div'); el.className = 'toast'; el.id = 'toastEl'; el.textContent = msg;
+    document.body.appendChild(el); clearTimeout(toastT); toastT = setTimeout(function(){ el.remove(); }, 2800);
+  }
+  function show(id){ $(id).classList.remove('hidden'); }
+  function hide(id){ $(id).classList.add('hidden'); }
+
+  // ---------- state ----------
+  var items = [], loaded = false;
+  var filter = { kind: 'all', person: null };
+  var view = [];
+
+  function applyConfig(c){
+    CONFIG.tripName = c.tripName; CONFIG.folderUrl = c.folderUrl;
+    $('title').textContent = c.tripName;
+    document.title = c.tripName + ' · Photos';
+    items = c.initial || []; loaded = true; render(true);
+  }
+
+  function upsert(f){
+    for (var i = 0; i < items.length; i++) if (items[i].id === f.id) { items[i] = f; return; }
+    items.unshift(f);
+  }
+
+  // ---------- render ----------
+  var lastSig = '';
+  function render(force){
+    var photos = 0, videos = 0, people = {};
+    items.forEach(function(it){ if (it.type === 'video') videos++; else photos++; people[it.by] = (people[it.by] || 0) + 1; });
+    var names = Object.keys(people).sort(function(a, b){ return people[b] - people[a]; });
+    $('stats').textContent = items.length
+      ? [plural(photos, 'photo'), plural(videos, 'video'), plural(names.length, 'person').replace('persons', 'people')].join(' · ')
+      : 'Everyone’s trip photos, in one place';
+    $('meLine').innerHTML = myName ? 'Sharing as <b>' + esc(myName) + '</b> · <button id="chName">change</button>' : '';
+    if ($('chName')) $('chName').onclick = askName;
+
+    var mine = items.filter(function(i){ return i.owner === deviceId; }).length;
+    var favs = items.filter(function(i){ return i.likes > 0; }).length;
+    var chips = [
+      ['all', 'All', items.length], ['image', 'Photos', photos], ['video', 'Videos', videos],
+      ['fav', '♥ Liked', favs], ['mine', 'Mine', mine]
+    ].filter(function(c){ return c[0] === 'all' || c[2] > 0; }).map(function(c){
+      var on = filter.kind === c[0] && !filter.person;
+      return '<button class="chip' + (on ? ' on' : '') + '" data-kind="' + c[0] + '">' + c[1] + ' <span class="n">' + c[2] + '</span></button>';
+    }).join('');
+    if (names.length > 1) {
+      chips += '<span class="sep"></span>' + names.map(function(n){
+        return '<button class="chip' + (filter.person === n ? ' on' : '') + '" data-person="' + esc(n) + '"><span class="av" style="background:' + colorFor(n) + '">' + esc(initial(n)) + '</span>' + esc(n) + ' <span class="n">' + people[n] + '</span></button>';
+      }).join('');
+    }
+    $('chips').innerHTML = chips;
+
+    view = items.filter(function(it){
+      if (filter.person) return it.by === filter.person;
+      if (filter.kind === 'image') return it.type === 'image';
+      if (filter.kind === 'video') return it.type === 'video';
+      if (filter.kind === 'mine') return it.owner === deviceId;
+      if (filter.kind === 'fav') return it.likes > 0;
+      return true;
+    }).sort(function(a, b){ return new Date(b.takenAt) - new Date(a.takenAt); });
+
+    var sig = JSON.stringify([filter, view.map(function(v){ return v.id + v.likes; })]);
+    if (!force && sig === lastSig) return;
+    lastSig = sig;
+
+    if (!loaded) { $('gallery').innerHTML = '<div class="loading">Loading photos…</div>'; return; }
+    if (!items.length) {
+      if (vi >= 0) closeViewer();
+      $('gallery').innerHTML = '<div class="empty"><div class="art"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg></div><h2>No photos yet</h2><p>Be the first! Tap <b>Add photos &amp; videos</b> below and pick as many as you like.</p></div>';
+      return;
+    }
+    if (!view.length) { $('gallery').innerHTML = '<div class="empty"><p>Nothing here yet.</p></div>'; return; }
+
+    var html = '', cur = null, idx = 0, groupHtml = '', groupCount = 0, groupLabel = '';
+    function flush(){ if (cur !== null) html += '<section class="day"><h3>' + esc(groupLabel) + '<span>' + groupCount + '</span></h3><div class="grid">' + groupHtml + '</div></section>'; }
+    view.forEach(function(it){
+      var d = new Date(it.takenAt), k = dayKey(d);
+      if (k !== cur) { flush(); cur = k; groupLabel = dayLabel(d); groupHtml = ''; groupCount = 0; }
+      groupCount++;
+      groupHtml += '<button class="tile' + (it.type === 'video' ? ' vid' : '') + '" data-i="' + (idx++) + '" aria-label="Open">' +
+        '<img loading="lazy" alt="" src="' + thumbUrl(it.id) + '">' +
+        ((it.type === 'video' || it.likes) ? '<span class="shade"></span>' : '') +
+        (it.type === 'video' ? '<span class="badge dur"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>' + (it.duration ? dur(it.duration) : '') + '</span>' : '') +
+        (it.likes ? '<span class="badge lk"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg>' + it.likes + '</span>' : '') +
+        '</button>';
+    });
+    flush();
+    $('gallery').innerHTML = html;
+    if (vi >= 0 && viewId) { var ni = view.findIndex(function(v){ return v.id === viewId; }); if (ni >= 0) vi = ni; }
+  }
+
+  // image load / error (capture phase, since load/error don't bubble)
+  document.addEventListener('load', function(e){ if (e.target.tagName === 'IMG' && e.target.closest('.tile')) e.target.classList.add('ld'); }, true);
+  document.addEventListener('error', function(e){
+    var t = e.target; if (t.tagName !== 'IMG') return;
+    var tile = t.closest('.tile'); if (tile) tile.classList.add('noimg');
+  }, true);
+
+  $('chips').addEventListener('click', function(e){
+    var b = e.target.closest('.chip'); if (!b) return;
+    if (b.dataset.person) filter = { kind: 'all', person: filter.person === b.dataset.person ? null : b.dataset.person };
+    else filter = { kind: b.dataset.kind, person: null };
+    render(); window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+  $('gallery').addEventListener('click', function(e){
+    var t = e.target.closest('.tile'); if (t) openViewer(Number(t.dataset.i));
+    if (e.target.closest('.empty b')) pick();
+  });
+
+  // ---------- name ----------
+  var afterName = null;
+  function askName(cb){
+    afterName = typeof cb === 'function' ? cb : null;
+    $('nameInput').value = myName; show('nameModal');
+    setTimeout(function(){ $('nameInput').focus(); }, 250);
+  }
+  function saveName(){
+    var v = $('nameInput').value.trim().replace(/\s+/g, ' ').slice(0, 30);
+    if (!v) { $('nameInput').focus(); return; }
+    myName = v; store('tp_name', v); hide('nameModal'); render(true);
+    var cb = afterName; afterName = null; if (cb) cb();
+  }
+  $('nameSave').onclick = saveName;
+  $('nameInput').addEventListener('keydown', function(e){ if (e.key === 'Enter') saveName(); });
+
+  // ---------- picking ----------
+  function pick(){
+    if (!myName) return askName(pick);
+    $('picker').value = ''; $('picker').click();
+  }
+  $('addBtn').onclick = pick;
+  $('upMore').onclick = pick;
+  $('picker').addEventListener('change', function(){ addFiles(this.files); });
+
+  // drag & drop for computers
+  var dragN = 0;
+  window.addEventListener('dragenter', function(e){ if (e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types, 'Files') >= 0) { dragN++; show('drop'); } });
+  window.addEventListener('dragleave', function(){ if (--dragN <= 0) { dragN = 0; hide('drop'); } });
+  window.addEventListener('dragover', function(e){ e.preventDefault(); });
+  window.addEventListener('drop', function(e){
+    e.preventDefault(); dragN = 0; hide('drop');
+    var files = e.dataTransfer && e.dataTransfer.files; if (!files || !files.length) return;
+    if (!myName) return askName(function(){ addFiles(files); });
+    addFiles(files);
+  });
+
+  // ---------- upload queue ----------
+  var queue = [], active = 0, qid = 0, wakeLock = null, batchAdded = 0;
+  var MEDIA_EXT = /\.(jpe?g|png|heic|heif|webp|gif|dng|mp4|mov|m4v|3gp|webm|mkv)$/i;
+
+  function addFiles(list){
+    var added = 0;
+    if (!queue.some(function(t){ return t.status === 'waiting' || t.status === 'uploading'; })) batchAdded = 0;
+    Array.prototype.forEach.call(list || [], function(f){
+      if (!/^(image|video)\//.test(f.type) && !MEDIA_EXT.test(f.name)) return;
+      queue.push({ id: ++qid, file: f, status: 'waiting', progress: 0, error: '' });
+      added++;
+    });
+    if (!added) { toast('Please choose photos or videos'); return; }
+    show('upModal'); hide('mini'); hide('addBtn');
+    renderQueue(true); pump(); keepAwake(true);
+  }
+
+  function pump(){
+    while (active < PARALLEL) {
+      var t = null;
+      for (var i = 0; i < queue.length; i++) if (queue[i].status === 'waiting') { t = queue[i]; break; }
+      if (!t) break;
+      active++; runTask(t).then(function(){ active--; pump(); renderQueue(); checkFinished(); });
+    }
+    renderQueue();
+  }
+
+  function toB64(blob){
+    return new Promise(function(res, rej){
+      var r = new FileReader();
+      r.onload = function(){ var s = r.result; res(s.slice(s.indexOf(',') + 1)); };
+      r.onerror = function(){ rej(r.error || new Error('Could not read file')); };
+      r.readAsDataURL(blob);
+    });
+  }
+
+  async function runTask(t){
+    var f = t.file;
+    t.status = 'uploading'; t.progress = 0; t.error = ''; renderQueue();
+    try {
+      var s = await retry(function(){ return call('startUpload', { name: f.name, mimeType: f.type, size: f.size, uploader: myName, deviceId: deviceId, takenAt: f.lastModified || Date.now() }); }, 4);
+      if (s.duplicate) { t.status = 'dup'; t.progress = 1; upsert(s.file); render(); return; }
+      var url = s.url, offset = 0, fails = 0;
+      while (true) {
+        var r;
+        try {
+          var b64 = await toB64(f.slice(offset, Math.min(offset + CHUNK, f.size)));
+          r = await call('uploadChunk', url, b64, offset, f.size);
+          fails = 0;
+        } catch (err) {
+          if (/EXPIRED/.test(err.message)) throw err;
+          if (++fails > 6) throw err;
+          await sleep(1500 * fails);
+          r = await retry(function(){ return call('uploadStatus', url, f.size); }, 4);
+        }
+        if (r.done) { t.status = 'done'; t.progress = 1; upsert(r.file); batchAdded++; render(); return; }
+        offset = r.next; t.progress = offset / f.size; renderQueue();
+      }
+    } catch (e) {
+      t.status = 'failed';
+      t.error = /Only photos/.test(e.message) ? 'Not a photo or video' : (navigator.onLine === false ? 'No internet connection' : 'Upload failed');
+    }
+  }
+
+  async function retry(fn, n){
+    for (var i = 0; ; i++) {
+      try { return await fn(); }
+      catch (e) { if (i >= n - 1 || /Only photos|empty/.test(e.message)) throw e; await sleep(1200 * (i + 1) + Math.random() * 800); }
+    }
+  }
+
+  var thumbs = {};
+  function qThumb(t){
+    if (thumbs[t.id] !== undefined) return thumbs[t.id];
+    thumbs[t.id] = /^image\/(jpeg|png|webp|gif)/.test(t.file.type) ? URL.createObjectURL(t.file) : '';
+    return thumbs[t.id];
+  }
+  var ICON_IMG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m21 16-5-5-8 8"/></svg>';
+  var ICON_VID = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/></svg>';
+
+  var qRendered = 0;
+  function renderQueue(full){
+    var total = 0, sent = 0, done = 0, failed = 0, busy = 0;
+    queue.forEach(function(t){
+      total += t.file.size; sent += t.file.size * t.progress;
+      if (t.status === 'done' || t.status === 'dup') done++;
+      else if (t.status === 'failed') failed++;
+      else busy++;
+    });
+    var pct = total ? Math.round(sent / total * 100) : 0;
+    $('upBar').style.width = (busy ? pct : 100) + '%';
+    $('upTitle').textContent = busy ? 'Uploading…' : (failed ? 'Some uploads failed' : 'All done! 🎉');
+    $('upSmall').textContent = done + ' of ' + queue.length + ' added' + (busy ? ' · ' + pct + '%' : '') + (failed ? ' · ' + failed + ' failed' : '');
+    $('upNote').style.display = busy ? '' : 'none';
+
+    var list = $('qlist');
+    if (full || qRendered !== queue.length) {
+      list.innerHTML = queue.map(function(t){
+        var th = qThumb(t), isVid = /^video/.test(t.file.type) || /\.(mp4|mov|m4v|3gp|webm|mkv)$/i.test(t.file.name);
+        return '<div class="qi" id="q' + t.id + '"><div class="th"' + (th ? ' style="background-image:url(' + th + ')"' : '') + '>' + (th ? '' : (isVid ? ICON_VID : ICON_IMG)) + '</div>' +
+          '<div class="info"><div class="nm">' + esc(t.file.name) + '</div><div class="st"></div><div class="pb"><i></i></div></div><span class="act"></span></div>';
+      }).join('');
+      qRendered = queue.length;
+    }
+    queue.forEach(function(t){
+      var row = $('q' + t.id); if (!row) return;
+      row.className = 'qi ' + t.status;
+      var st = { waiting: 'Waiting…', uploading: Math.round(t.progress * 100) + '% · ' + mb(t.file.size), done: 'Added ✓', dup: 'Already in the album ✓', failed: t.error || 'Failed' }[t.status];
+      row.querySelector('.st').textContent = st;
+      row.querySelector('.pb i').style.width = Math.round(t.progress * 100) + '%';
+      row.querySelector('.pb').style.display = (t.status === 'uploading' || t.status === 'waiting') ? '' : 'none';
+      row.querySelector('.act').innerHTML = t.status === 'failed' ? '<button class="retry" data-retry="' + t.id + '">Retry</button>' : '';
+    });
+    renderMini(pct, done, busy, failed);
+  }
+  function mb(b){ return b > 1048576 ? (b / 1048576).toFixed(b > 104857600 ? 0 : 1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB'; }
+
+  $('qlist').addEventListener('click', function(e){
+    var b = e.target.closest('[data-retry]'); if (!b) return;
+    var t = queue.filter(function(x){ return x.id === Number(b.dataset.retry); })[0];
+    if (t) { t.status = 'waiting'; t.progress = 0; pump(); keepAwake(true); }
+  });
+
+  function renderMini(pct, done, busy, failed){
+    var c = 2 * Math.PI * 11;
+    $('mini').innerHTML = '<svg class="ring" viewBox="0 0 28 28"><circle cx="14" cy="14" r="11" stroke="rgba(255,255,255,.2)"/><circle cx="14" cy="14" r="11" stroke="#ff8a3d" stroke-linecap="round" stroke-dasharray="' + c + '" stroke-dashoffset="' + (c * (1 - (busy ? pct : 100) / 100)) + '" transform="rotate(-90 14 14)"/></svg>' +
+      (busy ? 'Uploading ' + done + ' of ' + queue.length + ' · ' + pct + '%' : (failed ? failed + ' failed · tap to retry' : 'All ' + done + ' added ✓'));
+  }
+  $('upHide').onclick = function(){
+    hide('upModal');
+    var busy = queue.some(function(t){ return t.status === 'waiting' || t.status === 'uploading' || t.status === 'failed'; });
+    if (busy) { show('mini'); hide('addBtn'); } else { resetQueue(); }
+  };
+  $('mini').onclick = function(){ hide('mini'); show('upModal'); };
+
+  function resetQueue(){
+    queue = queue.filter(function(t){ return t.status === 'waiting' || t.status === 'uploading' || t.status === 'failed'; });
+    Object.keys(thumbs).forEach(function(k){ if (thumbs[k]) URL.revokeObjectURL(thumbs[k]); }); thumbs = {};
+    qRendered = -1; hide('mini'); show('addBtn');
+  }
+
+  function checkFinished(){
+    var busy = queue.some(function(t){ return t.status === 'waiting' || t.status === 'uploading'; });
+    if (busy) return;
+    keepAwake(false);
+    var failed = queue.filter(function(t){ return t.status === 'failed'; }).length;
+    if (!failed) {
+      if (batchAdded) toast('Thanks ' + myName + '! ' + plural(batchAdded, 'file') + ' added 🎉');
+      batchAdded = 0;
+      if ($('upModal').classList.contains('hidden')) resetQueue();
+    }
+    refresh();
+  }
+
+  async function keepAwake(on){
+    try {
+      if (on && !wakeLock && navigator.wakeLock) { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', function(){ wakeLock = null; }); }
+      if (!on && wakeLock) { await wakeLock.release(); wakeLock = null; }
+    } catch (e) {}
+  }
+  document.addEventListener('visibilitychange', function(){
+    if (document.visibilityState === 'visible' && queue.some(function(t){ return t.status === 'uploading'; })) keepAwake(true);
+  });
+  window.addEventListener('beforeunload', function(e){
+    if (queue.some(function(t){ return t.status === 'waiting' || t.status === 'uploading'; })) { e.preventDefault(); e.returnValue = ''; }
+  });
+
+  // ---------- viewer ----------
+  var vi = -1, viewId = null;
+  function openViewer(i){ vi = i; show('viewer'); document.body.style.overflow = 'hidden'; slide(); }
+  function closeViewer(){ hide('viewer'); $('slide').innerHTML = ''; document.body.style.overflow = ''; vi = -1; viewId = null; }
+  function slide(){
+    var it = view[vi]; if (!it) return closeViewer();
+    viewId = it.id;
+    $('vWho').innerHTML = '<span style="display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;font-size:11px;margin-right:7px;vertical-align:-5px;background:' + colorFor(it.by) + '">' + esc(initial(it.by)) + '</span>' + esc(it.by);
+    $('vWhen').textContent = when(new Date(it.takenAt));
+    $('vCount').textContent = (vi + 1) + ' / ' + view.length;
+    var s = $('slide');
+    if (it.type === 'video') {
+      s.innerHTML = '<div class="spin"></div><iframe src="https://drive.google.com/file/d/' + it.id + '/preview" allow="autoplay; fullscreen" allowfullscreen></iframe>';
+    } else {
+      s.innerHTML = '<img class="lowres" src="' + thumbUrl(it.id) + '" alt=""><div class="spin"></div><img class="full" alt="" style="position:relative;opacity:0;transition:opacity .2s">';
+      var full = s.querySelector('img.full'), tried = false;
+      full.onload = function(){ full.style.opacity = 1; var lr = s.querySelector('.lowres'), sp = s.querySelector('.spin'); if (lr) lr.remove(); if (sp) sp.remove(); };
+      full.onerror = function(){ if (!tried) { tried = true; full.src = thumbUrl(it.id, 2000); } else { var sp = s.querySelector('.spin'); if (sp) sp.remove(); } };
+      full.src = fullUrl(it.id);
+      [view[vi + 1], view[vi - 1]].forEach(function(n){ if (n && n.type === 'image') { var p = new Image(); p.src = fullUrl(n.id); } });
+    }
+    likeUI(it);
+    $('vDl').href = dlUrl(it.id);
+    $('vOpen').href = viewUrl(it.id);
+    $('vDel').classList.toggle('hidden', it.owner !== deviceId);
+    $('vPrev').style.visibility = vi > 0 ? '' : 'hidden';
+    $('vNext').style.visibility = vi < view.length - 1 ? '' : 'hidden';
+  }
+  function likeUI(it){
+    $('vLike').classList.toggle('liked', !!(it.likers && it.likers.indexOf(deviceId) >= 0));
+    $('vLikeN').textContent = it.likes ? String(it.likes) : 'Like';
+  }
+  function go(d){ var n = vi + d; if (n < 0 || n >= view.length) return; vi = n; slide(); }
+  $('vClose').onclick = closeViewer;
+  $('vPrev').onclick = function(){ go(-1); };
+  $('vNext').onclick = function(){ go(1); };
+  document.addEventListener('keydown', function(e){
+    if (vi < 0) return;
+    if (e.key === 'Escape') closeViewer(); else if (e.key === 'ArrowLeft') go(-1); else if (e.key === 'ArrowRight') go(1);
+  });
+  var tx = null, ty = null;
+  $('stage').addEventListener('touchstart', function(e){ tx = e.touches[0].clientX; ty = e.touches[0].clientY; }, { passive: true });
+  $('stage').addEventListener('touchend', function(e){
+    if (tx === null) return;
+    var dx = e.changedTouches[0].clientX - tx, dy = e.changedTouches[0].clientY - ty; tx = null;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) go(dx < 0 ? 1 : -1);
+    else if (dy > 110 && Math.abs(dy) > Math.abs(dx)) closeViewer();
+  });
+
+  $('vLike').onclick = async function(){
+    var it = view[vi]; if (!it) return;
+    var liked = it.likers.indexOf(deviceId) >= 0;
+    if (liked) { it.likers = it.likers.filter(function(x){ return x !== deviceId; }); it.likes--; } else { it.likers.push(deviceId); it.likes++; }
+    likeUI(it);
+    try { var r = await call('toggleLike', it.id, deviceId); it.likes = r.likes; likeUI(it); render(); }
+    catch (e) { toast('Could not save your like'); }
+  };
+  $('vDel').onclick = async function(){
+    var it = view[vi]; if (!it) return;
+    if (!confirm('Remove this from the trip album for everyone?')) return;
+    try {
+      await call('deleteMedia', it.id, deviceId);
+      items = items.filter(function(x){ return x.id !== it.id; });
+      toast('Removed'); render(true);
+      if (!view.length) closeViewer(); else { vi = Math.min(vi, view.length - 1); slide(); }
+    } catch (e) { toast(e.message.indexOf('Only the person') >= 0 ? 'Only the person who added it can remove it' : 'Could not remove it'); }
+  };
+
+  // ---------- invite ----------
+  $('inviteBtn').onclick = function(){
+    $('linkField').value = CONFIG.appUrl;
+    $('waBtn').href = 'https://wa.me/?text=' + encodeURIComponent('📸 Add your photos & videos from ' + CONFIG.tripName + ' here (no sign-in needed): ' + CONFIG.appUrl);
+    $('folderBtn').href = CONFIG.folderUrl;
+    show('shareModal');
+  };
+  $('copyBtn').onclick = function(){
+    var f = $('linkField'); f.focus(); f.select(); f.setSelectionRange(0, 9999);
+    if (navigator.clipboard) { navigator.clipboard.writeText(f.value).then(function(){ toast('Link copied'); }, legacy); } else legacy();
+    function legacy(){ var ok = false; try { ok = document.execCommand('copy'); } catch (e) {} toast(ok ? 'Link copied' : 'Press and hold the link to copy'); }
+  };
+  document.addEventListener('click', function(e){
+    var c = e.target.closest('[data-close]'); if (c) hide(c.dataset.close);
+    if (e.target.classList && e.target.classList.contains('scrim') && e.target.id !== 'nameModal') {
+      if (e.target.id === 'upModal') $('upHide').click(); else hide(e.target.id);
+    }
+  });
+
+  // ---------- refresh ----------
+  var refreshing = false;
+  async function refresh(){
+    if (refreshing || !loaded) return; refreshing = true;
+    try {
+      var list = await call('listMedia');
+      items = list; render();
+      if (vi >= 0 && view[vi]) likeUI(view[vi]);
+    } catch (e) {}
+    refreshing = false;
+  }
+  setInterval(function(){ if (document.visibilityState === 'visible' && vi < 0) refresh(); }, 40000);
+  document.addEventListener('visibilitychange', function(){ if (document.visibilityState === 'visible' && vi < 0) refresh(); });
+
+  // ---------- start ----------
+  $('title').textContent = 'Trip Photos';
+  render(true);
+  if (!myName) askName();
+  (function boot(n){
+    call('config').then(applyConfig).catch(function(){
+      if (n < 4) setTimeout(function(){ boot(n + 1); }, 1500 * (n + 1));
+      else $('gallery').innerHTML = '<div class="empty"><h2>Can\u2019t reach the album</h2><p>Check your internet and refresh the page.</p></div>';
+    });
+  })(0);
+})();
+</script>
+</body>
+</html>
