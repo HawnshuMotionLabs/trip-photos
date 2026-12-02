@@ -100,6 +100,23 @@
   .note{font-size:12.5px;color:var(--muted);display:flex;gap:6px;align-items:center;margin-bottom:10px}
   .iostip{font-size:12.5px;line-height:1.4;background:#fff6e5;color:#7a5200;border-radius:12px;padding:9px 11px;display:flex;gap:6px;margin-bottom:10px}
   .iostip.hidden{display:none}
+  /* Select & download */
+  .tile .ck{position:absolute;top:7px;right:7px;width:24px;height:24px;border-radius:50%;border:2px solid #fff;background:rgba(0,0,0,.22);box-shadow:0 1px 4px rgba(0,0,0,.3);display:none;z-index:2}
+  body.selecting .tile .ck{display:block}
+  .tile img{transition:opacity .25s,transform .15s}
+  .tile.sel img{transform:scale(.88);border-radius:8px}
+  .tile.sel{background:#ffe4dc}
+  .tile.sel .ck{background:var(--accent) center/14px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5L20 7'/%3E%3C/svg%3E")}
+  .daysel{display:none;margin-left:auto;font:600 13px Inter,sans-serif;color:var(--accent);padding:4px 2px}
+  body.selecting .daysel{display:inline-block}
+  body.selecting .fab, body.selecting .mini{display:none!important}
+  .selbar{position:fixed;z-index:22;left:10px;right:10px;bottom:calc(12px + var(--safe-b));max-width:560px;margin:0 auto;background:var(--ink);color:#fff;border-radius:18px;padding:8px;display:none;align-items:center;gap:6px;box-shadow:0 10px 28px rgba(0,0,0,.28)}
+  body.selecting .selbar{display:flex}
+  .selbar .sc{flex:1;min-width:0;text-align:center;font-size:13px;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .selbar .sb{height:42px;padding:0 13px;border-radius:12px;font-weight:600;font-size:14px}
+  .selbar .sb.ghost{background:rgba(255,255,255,.1)}
+  .selbar .sb.go{background:linear-gradient(135deg,var(--accent),var(--accent-2))}
+  .selbar .sb:disabled{opacity:.4}
   .qlist{overflow-y:auto;margin:0 -20px;padding:0 20px;flex:1;min-height:60px}
   .qi{display:flex;align-items:center;gap:12px;padding:9px 0;border-top:1px solid #f1efea}
   .qi .th{width:46px;height:46px;border-radius:10px;background:#efede8 center/cover;flex:none;display:grid;place-items:center;color:#a8a49b}
@@ -155,6 +172,10 @@
     <h1 id="title">Trip</h1>
     <div class="stats" id="stats">&nbsp;</div>
   </div>
+  <button class="iconbtn" id="selBtn" aria-label="Select photos to download">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+    <span>Select</span>
+  </button>
   <button class="iconbtn" id="inviteBtn" aria-label="Invite friends">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg>
     <span>Invite</span>
@@ -171,6 +192,24 @@
   Add photos &amp; videos
 </button>
 <button class="mini hidden" id="mini"></button>
+<div class="selbar" id="selBar">
+  <button class="sb ghost" id="selCancel">Cancel</button>
+  <button class="sb ghost" id="selAll">All</button>
+  <div class="sc" id="selCount">Tap photos to select</div>
+  <button class="sb go" id="selGo" disabled>Download</button>
+</div>
+
+<!-- Batch download -->
+<div class="scrim hidden" id="dlModal">
+  <div class="sheet">
+    <h2 id="dlTitle">Getting your photos ready</h2>
+    <div class="small" id="dlSmall" style="color:var(--muted);font-size:13px;margin-bottom:12px"></div>
+    <div class="bigbar"><i id="dlBar"></i></div>
+    <div class="note">⏳ Keep this page open. Originals are saved in full quality, with their date and location.</div>
+    <button class="btn accent hidden" id="dlGo">Save to Photos</button>
+    <button class="btn ghost" id="dlStop">Cancel</button>
+  </div>
+</div>
 <!-- Exact types (incl. HEIC) instead of image/*: iPhones then hand over the original photos
      without converting every one to JPG first, which is what froze big selections. -->
 <input type="file" id="picker" accept="image/heic,image/heif,image/jpeg,image/png,image/webp,image/gif,image/x-adobe-dng,.heic,.heif,.jpg,.jpeg,.png,.webp,.gif,.dng,video/quicktime,video/mp4,video/x-m4v,video/3gpp,video/webm,.mov,.mp4,.m4v,.3gp,.webm,.mkv" multiple hidden>
@@ -304,6 +343,7 @@ var CONFIG = { tripName: 'Trip Photos', appUrl: location.origin + location.pathn
   function hide(id){ $(id).classList.add('hidden'); }
 
   // ---------- state ----------
+  var selMode = false, sel = new Set(), dl = null;   // batch-download selection
   var items = [], loaded = false;
   var filter = { kind: 'all', person: null };
   var view = [];
@@ -370,12 +410,12 @@ var CONFIG = { tripName: 'Trip Photos', appUrl: location.origin + location.pathn
     if (!view.length) { $('gallery').innerHTML = '<div class="empty"><p>Nothing here yet.</p></div>'; return; }
 
     var html = '', cur = null, idx = 0, groupHtml = '', groupCount = 0, groupLabel = '';
-    function flush(){ if (cur !== null) html += '<section class="day"><h3>' + esc(groupLabel) + '<span>' + groupCount + '</span></h3><div class="grid">' + groupHtml + '</div></section>'; }
+    function flush(){ if (cur !== null) html += '<section class="day"><h3>' + esc(groupLabel) + '<span>' + groupCount + '</span><button class="daysel">Select day</button></h3><div class="grid">' + groupHtml + '</div></section>'; }
     view.forEach(function(it){
       var d = new Date(it.takenAt), k = dayKey(d);
       if (k !== cur) { flush(); cur = k; groupLabel = dayLabel(d); groupHtml = ''; groupCount = 0; }
       groupCount++;
-      groupHtml += '<button class="tile' + (it.type === 'video' ? ' vid' : '') + '" data-i="' + (idx++) + '" aria-label="Open">' +
+      groupHtml += '<button class="tile' + (it.type === 'video' ? ' vid' : '') + (sel.has(it.id) ? ' sel' : '') + '" data-i="' + (idx++) + '" aria-label="Open"><span class="ck"></span>' +
         '<img loading="lazy" alt="" src="' + thumbUrl(it.id) + '">' +
         ((it.type === 'video' || it.likes) ? '<span class="shade"></span>' : '') +
         (it.type === 'video' ? '<span class="badge dur"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>' + (it.duration ? dur(it.duration) : '') + '</span>' : '') +
@@ -385,6 +425,7 @@ var CONFIG = { tripName: 'Trip Photos', appUrl: location.origin + location.pathn
     flush();
     $('gallery').innerHTML = html;
     if (vi >= 0 && viewId) { var ni = view.findIndex(function(v){ return v.id === viewId; }); if (ni >= 0) vi = ni; }
+    if (selMode) paintSel();
   }
 
   // image load / error (capture phase, since load/error don't bubble)
@@ -734,6 +775,228 @@ var CONFIG = { tripName: 'Trip Photos', appUrl: location.origin + location.pathn
       toast('Removed'); render(true);
       if (!view.length) closeViewer(); else { vi = Math.min(vi, view.length - 1); slide(); }
     } catch (e) { toast(e.message.indexOf('Only the person') >= 0 ? 'Only the person who added it can remove it' : 'Could not remove it'); }
+  };
+
+  // ---------- select & batch download ----------
+  var DL_CHUNK = 8 * 1024 * 1024;   // pieces fetched through the script (originals, with date & location kept)
+  var DL_PARALLEL = 4;
+  var IS_ANDROID = /Android/i.test(navigator.userAgent);
+  function canShareFiles(){
+    try { return !!(navigator.canShare && navigator.canShare({ files: [new File(['x'], 'x.jpg', { type: 'image/jpeg' })] })); }
+    catch (e) { return false; }
+  }
+  // iPhone/iPad: share sheet → "Save to Photos". Android: files land in the gallery. Computers: ZIP.
+  var DL_MODE = (IS_IOS && canShareFiles()) ? 'share' : (IS_ANDROID ? 'files' : 'zip');
+
+  function gb(b){ return b >= 1e9 ? (b / 1e9).toFixed(2) + ' GB' : mb(b); }
+  function selList(){ return items.filter(function(it){ return sel.has(it.id); }); }
+
+  function setSelMode(on){
+    selMode = on;
+    document.body.classList.toggle('selecting', on);
+    if (!on) sel.clear();
+    $('selBtn').querySelector('span').textContent = on ? 'Done' : 'Select';
+    paintSel();
+  }
+  function paintSel(){
+    document.querySelectorAll('#gallery .tile').forEach(function(t){
+      var it = view[Number(t.dataset.i)];
+      t.classList.toggle('sel', !!(it && sel.has(it.id)));
+    });
+    var list = selList(), bytes = list.reduce(function(s, it){ return s + (it.size || 0); }, 0);
+    $('selCount').textContent = list.length ? plural(list.length, 'item') + ' · ' + gb(bytes) : 'Tap photos to select';
+    $('selGo').disabled = !list.length;
+    var allOn = view.length && view.every(function(it){ return sel.has(it.id); });
+    $('selAll').textContent = allOn ? 'None' : 'All';
+    document.querySelectorAll('#gallery .daysel').forEach(function(b){
+      var ids = Array.prototype.map.call(b.closest('.day').querySelectorAll('.tile'), function(t){ return (view[Number(t.dataset.i)] || {}).id; });
+      b.textContent = ids.every(function(id){ return sel.has(id); }) ? 'Clear day' : 'Select day';
+    });
+  }
+  $('selBtn').onclick = function(){ setSelMode(!selMode); };
+  $('selCancel').onclick = function(){ setSelMode(false); };
+  $('selAll').onclick = function(){
+    var allOn = view.every(function(it){ return sel.has(it.id); });
+    view.forEach(function(it){ if (allOn) sel.delete(it.id); else sel.add(it.id); });
+    paintSel();
+  };
+  $('gallery').addEventListener('click', function(e){
+    if (!selMode) return;
+    var d = e.target.closest('.daysel');
+    if (d) {
+      var tiles = d.closest('.day').querySelectorAll('.tile');
+      var ids = Array.prototype.map.call(tiles, function(t){ return (view[Number(t.dataset.i)] || {}).id; }).filter(Boolean);
+      var allOn = ids.every(function(id){ return sel.has(id); });
+      ids.forEach(function(id){ if (allOn) sel.delete(id); else sel.add(id); });
+      paintSel(); e.stopImmediatePropagation(); return;
+    }
+    var t = e.target.closest('.tile'); if (!t) return;
+    var it = view[Number(t.dataset.i)]; if (!it) return;
+    if (sel.has(it.id)) sel.delete(it.id); else sel.add(it.id);
+    paintSel(); e.stopImmediatePropagation();
+  }, true);
+
+  var MIME = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', heic: 'image/heic', heif: 'image/heif', webp: 'image/webp', gif: 'image/gif', dng: 'image/x-adobe-dng',
+    mov: 'video/quicktime', mp4: 'video/mp4', m4v: 'video/x-m4v', '3gp': 'video/3gpp', webm: 'video/webm', mkv: 'video/x-matroska' };
+  function mimeOf(it){ var e = (it.name.split('.').pop() || '').toLowerCase(); return MIME[e] || (it.type === 'video' ? 'video/mp4' : 'image/jpeg'); }
+
+  function b64ToBytes(s){ var bin = atob(s), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+
+  async function fetchOriginal(it){
+    var parts = [], off = 0, size = it.size || 0, fails = 0;
+    while (true) {
+      if (dl.cancel) throw new Error('CANCEL');
+      var r;
+      try { r = await call('downloadChunk', it.id, off, DL_CHUNK); fails = 0; }
+      catch (e) { if (++fails > 5) throw e; await sleep(1500 * fails); continue; }
+      size = Number(r.size) || size;
+      var u = b64ToBytes(r.data || '');
+      parts.push(u); off += u.length; dl.done += u.length; dlPaint();
+      if (!u.length || off >= size) break;
+    }
+    return parts;
+  }
+
+  // Fetch items (a few at a time), in order, calling onFile(item, parts) as each finishes.
+  async function fetchAll(list, onFile){
+    var next = 0, results = new Array(list.length), emitted = 0, failed = [];
+    async function worker(){
+      while (next < list.length && !dl.cancel) {
+        var i = next++;
+        try { results[i] = await fetchOriginal(list[i]); }
+        catch (e) { if (e.message === 'CANCEL') return; results[i] = null; failed.push(list[i]); dl.done += list[i].size || 0; }
+        while (emitted < list.length && results[emitted] !== undefined) {
+          var p = results[emitted]; if (p) await onFile(list[emitted], p); results[emitted] = 0; emitted++;
+        }
+      }
+    }
+    var ws = []; for (var w = 0; w < DL_PARALLEL; w++) ws.push(worker());
+    await Promise.all(ws);
+    return failed;
+  }
+
+  function saveBlob(blob, name){
+    var a = document.createElement('a'), u = URL.createObjectURL(blob);
+    a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(u); }, 120000);
+  }
+  function safeName(s){ return String(s).replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').slice(0, 120) || 'file'; }
+
+  // --- tiny ZIP writer (stored, no compression: photos/videos are already compressed) ---
+  var CRC_T = (function(){ var t = new Uint32Array(256); for (var n = 0; n < 256; n++) { var c = n; for (var k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  function crc32(parts){ var c = 0xFFFFFFFF; for (var p = 0; p < parts.length; p++) { var u = parts[p]; for (var i = 0; i < u.length; i++) c = CRC_T[(c ^ u[i]) & 255] ^ (c >>> 8); } return (c ^ 0xFFFFFFFF) >>> 0; }
+  function Zip(){ this.chunks = []; this.dir = []; this.off = 0; this.names = {}; }
+  Zip.prototype.add = function(name, parts, date){
+    if (this.names[name]) { var n = 2, b = name.replace(/(\.[^.\/]*)?$/, ''), x = name.slice(b.length); while (this.names[b + ' (' + n + ')' + x]) n++; name = b + ' (' + n + ')' + x; }
+    this.names[name] = 1;
+    var nm = new TextEncoder().encode(name), size = parts.reduce(function(s, u){ return s + u.length; }, 0), crc = crc32(parts);
+    var d = date instanceof Date && !isNaN(date) ? date : new Date();
+    var dt = ((d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1)) & 0xFFFF;
+    var dd = (((Math.max(1980, d.getFullYear()) - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate()) & 0xFFFF;
+    var h = new DataView(new ArrayBuffer(30));
+    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, 0, true);
+    h.setUint16(10, dt, true); h.setUint16(12, dd, true); h.setUint32(14, crc, true); h.setUint32(18, size, true); h.setUint32(22, size, true);
+    h.setUint16(26, nm.length, true); h.setUint16(28, 0, true);
+    this.chunks.push(h.buffer, nm); for (var i = 0; i < parts.length; i++) this.chunks.push(parts[i]);
+    this.dir.push({ nm: nm, crc: crc, size: size, dt: dt, dd: dd, off: this.off });
+    this.off += 30 + nm.length + size;
+  };
+  Zip.prototype.blob = function(){
+    var start = this.off, cd = [];
+    this.dir.forEach(function(e){
+      var c = new DataView(new ArrayBuffer(46));
+      c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true); c.setUint16(10, 0, true);
+      c.setUint16(12, e.dt, true); c.setUint16(14, e.dd, true); c.setUint32(16, e.crc, true); c.setUint32(20, e.size, true); c.setUint32(24, e.size, true);
+      c.setUint16(28, e.nm.length, true); c.setUint32(42, e.off, true);
+      cd.push(c.buffer, e.nm);
+    });
+    var cdSize = cd.reduce(function(s, x){ return s + (x.byteLength || x.length); }, 0);
+    var end = new DataView(new ArrayBuffer(22));
+    end.setUint32(0, 0x06054b50, true); end.setUint16(8, this.dir.length, true); end.setUint16(10, this.dir.length, true);
+    end.setUint32(12, cdSize, true); end.setUint32(16, start, true);
+    return new Blob(this.chunks.concat(cd, [end.buffer]), { type: 'application/zip' });
+  };
+
+  function dlPaint(){
+    if (!dl) return;
+    var pct = dl.total ? Math.min(100, Math.round(dl.done / dl.total * 100)) : 0;
+    $('dlBar').style.width = pct + '%';
+    $('dlSmall').textContent = (dl.status || '') + (dl.total ? ' · ' + pct + '%' : '');
+  }
+  function dlOpen(title){ $('dlTitle').textContent = title; $('dlGo').classList.add('hidden'); $('dlStop').textContent = 'Cancel'; show('dlModal'); keepAwake(true); }
+  function dlEnd(msg){ dl.status = msg; dlPaint(); $('dlTitle').textContent = msg; $('dlGo').classList.add('hidden'); $('dlStop').textContent = 'Close'; dl.finished = true; keepAwake(false); }
+  $('dlStop').onclick = function(){ if (dl && !dl.finished) dl.cancel = true; hide('dlModal'); };
+
+  function waitTap(label){
+    return new Promise(function(res){
+      var b = $('dlGo'); b.textContent = label; b.classList.remove('hidden');
+      b.onclick = function(){ b.classList.add('hidden'); res(); };
+    });
+  }
+
+  $('selGo').onclick = async function(){
+    var list = selList().sort(function(a, b){ return new Date(a.takenAt) - new Date(b.takenAt); });
+    if (!list.length) return;
+    dl = { total: list.reduce(function(s, it){ return s + (it.size || 0); }, 0), done: 0, cancel: false, status: '' };
+    var failed = [];
+    try {
+      if (DL_MODE === 'share') {
+        // Small batches: iOS needs a tap for each share sheet, and memory stays low.
+        var batches = [], cur = [], curB = 0;
+        list.forEach(function(it){
+          if (cur.length && (cur.length >= 20 || curB + it.size > 200e6)) { batches.push(cur); cur = []; curB = 0; }
+          cur.push(it); curB += it.size || 0;
+        });
+        if (cur.length) batches.push(cur);
+        dlOpen('Getting your photos ready');
+        for (var b = 0; b < batches.length && !dl.cancel; b++) {
+          var files = [];
+          dl.status = 'Preparing ' + (b * 20 + 1) + '–' + (b * 20 + batches[b].length) + ' of ' + list.length; dlPaint();
+          failed = failed.concat(await fetchAll(batches[b], function(it, parts){ files.push(new File(parts, safeName(it.name), { type: mimeOf(it), lastModified: new Date(it.takenAt).getTime() })); }));
+          if (dl.cancel || !files.length) continue;
+          $('dlTitle').textContent = batches.length > 1 ? 'Batch ' + (b + 1) + ' of ' + batches.length + ' ready' : 'Ready to save';
+          dl.status = 'Tap the button, then “Save ' + files.length + ' Items”'; dlPaint();
+          for (;;) {
+            await waitTap('Save ' + plural(files.length, 'item') + ' to Photos');
+            try { await navigator.share({ files: files }); break; }
+            catch (e) { if (e && e.name === 'AbortError') { dl.status = 'Not saved yet. Tap again to save, or Cancel'; dlPaint(); continue; } throw e; }
+          }
+        }
+      } else if (DL_MODE === 'files') {
+        dlOpen('Downloading to your phone');
+        dl.status = 'Saving ' + plural(list.length, 'file'); dlPaint();
+        failed = await fetchAll(list, async function(it, parts){
+          saveBlob(new Blob(parts, { type: mimeOf(it) }), safeName(it.name));
+          await sleep(350);
+        });
+      } else {
+        // Computers: ZIP files, split into ~1 GB parts, organised in a folder per person.
+        dlOpen('Making your ZIP');
+        var LIMIT = 1e9, zip = new Zip(), zbytes = 0, partN = 1;
+        var multi = dl.total > LIMIT;
+        var base = safeName((CONFIG.tripName || 'Trip') + ' photos');
+        var flush = function(){
+          if (!zip.dir.length) return;
+          dl.status = 'Saving ZIP' + (multi ? ' part ' + partN : ''); dlPaint();
+          saveBlob(zip.blob(), base + (multi ? ' - part ' + partN : '') + '.zip');
+          zip = new Zip(); zbytes = 0; partN++;
+        };
+        dl.status = 'Collecting ' + plural(list.length, 'file'); dlPaint();
+        failed = await fetchAll(list, function(it, parts){
+          var sz = parts.reduce(function(s, u){ return s + u.length; }, 0);
+          if (zbytes && zbytes + sz > LIMIT) flush();
+          zip.add(safeName(it.by || 'Someone') + '/' + safeName(it.name), parts, new Date(it.takenAt));
+          zbytes += sz;
+        });
+        if (!dl.cancel) flush();
+      }
+      if (dl.cancel) return;
+      dlEnd(failed.length ? 'Done, but ' + plural(failed.length, 'file') + ' failed. Select them and try again.' : 'All done 🎉');
+      if (!failed.length) setSelMode(false);
+      else { sel = new Set(failed.map(function(it){ return it.id; })); paintSel(); }
+    } catch (e) {
+      if (dl && !dl.cancel) dlEnd('Something went wrong. Please try again.');
+    }
   };
 
   // ---------- invite ----------
