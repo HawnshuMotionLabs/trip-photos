@@ -101,6 +101,7 @@
   .iostip{font-size:12.5px;line-height:1.4;background:#fff6e5;color:#7a5200;border-radius:12px;padding:9px 11px;display:flex;gap:6px;margin-bottom:10px}
   .iostip.hidden{display:none}
   /* Select & download */
+  .tile{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
   .tile .ck{position:absolute;top:7px;right:7px;width:24px;height:24px;border-radius:50%;border:2px solid #fff;background:rgba(0,0,0,.22);box-shadow:0 1px 4px rgba(0,0,0,.3);display:none;z-index:2}
   body.selecting .tile .ck{display:block}
   .tile img{transition:opacity .25s,transform .15s}
@@ -821,6 +822,7 @@ var CONFIG = { tripName: 'Trip Photos', appUrl: location.origin + location.pathn
     paintSel();
   };
   $('gallery').addEventListener('click', function(e){
+    if (lpFired) { lpFired = false; e.preventDefault(); e.stopImmediatePropagation(); return; }
     if (!selMode) return;
     var d = e.target.closest('.daysel');
     if (d) {
@@ -835,6 +837,30 @@ var CONFIG = { tripName: 'Trip Photos', appUrl: location.origin + location.pathn
     if (sel.has(it.id)) sel.delete(it.id); else sel.add(it.id);
     paintSel(); e.stopImmediatePropagation();
   }, true);
+
+  // Press and hold a photo → selection mode starts with that photo ticked.
+  var lpTimer = null, lpFired = false, lpX = 0, lpY = 0;
+  function lpCancel(){ if (lpTimer) { clearTimeout(lpTimer); lpTimer = null; } }
+  $('gallery').addEventListener('pointerdown', function(e){
+    if (selMode || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    var t = e.target.closest('.tile'); if (!t) return;
+    lpFired = false; lpX = e.clientX; lpY = e.clientY; lpCancel();
+    lpTimer = setTimeout(function(){
+      lpTimer = null;
+      var it = view[Number(t.dataset.i)]; if (!it) return;
+      lpFired = true;
+      setSelMode(true); sel.add(it.id); paintSel();
+      try { if (navigator.vibrate) navigator.vibrate(15); } catch (x) {}
+    }, 450);
+  });
+  $('gallery').addEventListener('pointermove', function(e){
+    if (lpTimer && (Math.abs(e.clientX - lpX) > 10 || Math.abs(e.clientY - lpY) > 10)) lpCancel();
+  });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(function(ev){ $('gallery').addEventListener(ev, lpCancel); });
+  window.addEventListener('scroll', lpCancel, { passive: true });
+  // No "Save image / Copy" pop-up or image dragging on long-press
+  $('gallery').addEventListener('contextmenu', function(e){ if (e.target.closest('.tile')) e.preventDefault(); });
+  $('gallery').addEventListener('dragstart', function(e){ if (e.target.closest('.tile')) e.preventDefault(); });
 
   var MIME = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', heic: 'image/heic', heif: 'image/heif', webp: 'image/webp', gif: 'image/gif', dng: 'image/x-adobe-dng',
     mov: 'video/quicktime', mp4: 'video/mp4', m4v: 'video/x-m4v', '3gp': 'video/3gpp', webm: 'video/webm', mkv: 'video/x-matroska' };
