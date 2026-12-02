@@ -98,6 +98,8 @@
   .bigbar{height:8px;border-radius:9px;background:#f0eee9;overflow:hidden;margin-bottom:8px}
   .bigbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--accent-2));border-radius:9px;transition:width .3s}
   .note{font-size:12.5px;color:var(--muted);display:flex;gap:6px;align-items:center;margin-bottom:10px}
+  .iostip{font-size:12.5px;line-height:1.4;background:#fff6e5;color:#7a5200;border-radius:12px;padding:9px 11px;display:flex;gap:6px;margin-bottom:10px}
+  .iostip.hidden{display:none}
   .qlist{overflow-y:auto;margin:0 -20px;padding:0 20px;flex:1;min-height:60px}
   .qi{display:flex;align-items:center;gap:12px;padding:9px 0;border-top:1px solid #f1efea}
   .qi .th{width:46px;height:46px;border-radius:10px;background:#efede8 center/cover;flex:none;display:grid;place-items:center;color:#a8a49b}
@@ -169,7 +171,9 @@
   Add photos &amp; videos
 </button>
 <button class="mini hidden" id="mini"></button>
-<input type="file" id="picker" accept="image/*,video/*" multiple hidden>
+<!-- Exact types (incl. HEIC) instead of image/*: iPhones then hand over the original photos
+     without converting every one to JPG first, which is what froze big selections. -->
+<input type="file" id="picker" accept="image/heic,image/heif,image/jpeg,image/png,image/webp,image/gif,image/x-adobe-dng,.heic,.heif,.jpg,.jpeg,.png,.webp,.gif,.dng,video/quicktime,video/mp4,video/x-m4v,video/3gpp,video/webm,.mov,.mp4,.m4v,.3gp,.webm,.mkv" multiple hidden>
 
 <!-- Name -->
 <div class="scrim hidden" id="nameModal">
@@ -192,6 +196,7 @@
     </div>
     <div class="bigbar"><i id="upBar"></i></div>
     <div class="note" id="upNote">⏳ Keep this page open until uploads finish. You can keep browsing.</div>
+    <div class="iostip hidden" id="iosTip">📱 <span><b>iPhone:</b> pick about 50 at a time. Tap <b>Add more</b> for the next 50 while these upload. Repeats are skipped automatically.</span></div>
     <div class="qlist" id="qlist"></div>
     <button class="btn ghost" id="upMore">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Add more
@@ -249,7 +254,7 @@ var CONFIG = { tripName: 'Trip Photos', appUrl: location.origin + location.pathn
   'use strict';
   var DIRECT_CHUNK = 16 * 1024 * 1024;  // 16 MB per request straight to Drive (multiple of 256 KB)
   var CHUNK = 8 * 1024 * 1024;          // 8 MB for the fallback relay
-  var PARALLEL = 3;                     // files uploading at the same time
+  var PARALLEL = 4;                     // files uploading at the same time
   var useDirect = true;
   var $ = function(id){ return document.getElementById(id); };
 
@@ -417,8 +422,11 @@ var CONFIG = { tripName: 'Trip Photos', appUrl: location.origin + location.pathn
   $('nameInput').addEventListener('keydown', function(e){ if (e.key === 'Enter') saveName(); });
 
   // ---------- picking ----------
+  var IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (IS_IOS) $('iosTip').classList.remove('hidden');
   function pick(){
     if (!myName) return askName(pick);
+    if (IS_IOS && !store('tp_iostip')) { store('tp_iostip', '1'); toast('Tip: pick about 50 at a time, then tap Add more'); }
     $('picker').value = ''; $('picker').click();
   }
   $('addBtn').onclick = pick;
