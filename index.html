@@ -418,7 +418,7 @@ var CONFIG = { tripName: 'Trip Photos', appUrl: location.origin + location.pathn
       if (filter.kind === 'mine') return it.owner === deviceId;
       if (filter.kind === 'fav') return it.likes > 0;
       return true;
-    }).sort(function(a, b){ return new Date(b.takenAt) - new Date(a.takenAt); });
+    }).sort(function(a, b){ return new Date(a.takenAt) - new Date(b.takenAt); });  // first day of the trip first
 
     var sig = JSON.stringify([filter, view.map(function(v){ return v.id + v.likes; })]);
     if (!force && sig === lastSig) return;
