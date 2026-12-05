@@ -769,13 +769,9 @@ var CONFIG = { tripName: 'Trip Photos', appUrl: location.origin + location.pathn
     $('vCount').textContent = (vi + 1) + ' / ' + view.length;
     var s = $('slide');
     if (it.type === 'video') {
-      // Play the file directly first (works without a Google sign-in / third-party cookies);
-      // fall back to Drive's player only if this browser can't decode the video (e.g. HEVC).
-      s.innerHTML = '<div class="spin"></div><video controls playsinline autoplay preload="metadata" poster="' + thumbUrl(it.id, 1200) + '"></video>';
-      var vEl = s.querySelector('video'), vSlide = vi;
-      vEl.onloadeddata = function(){ var sp = s.querySelector('.spin'); if (sp) sp.remove(); };
-      vEl.onerror = function(){ if (vi !== vSlide) return; s.innerHTML = '<div class="spin"></div><iframe src="https://drive.google.com/file/d/' + it.id + '/preview" allow="autoplay; fullscreen" allowfullscreen></iframe>'; };
-      vEl.src = dlUrl(it.id);
+      // credentialless: load Drive's player without the viewer's Google cookies. Being signed in to
+      // several Google accounts (common on phones) makes the embed show a Google "401" page.
+      s.innerHTML = '<div class="spin"></div><iframe credentialless src="https://drive.google.com/file/d/' + it.id + '/preview" allow="autoplay; fullscreen" allowfullscreen></iframe>';
     } else {
       s.innerHTML = '<img class="lowres" src="' + thumbUrl(it.id) + '" alt=""><div class="spin"></div><img class="full" alt="" style="position:relative;opacity:0;transition:opacity .2s">';
       var full = s.querySelector('img.full'), tried = false;
