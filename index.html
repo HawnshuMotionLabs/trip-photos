@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="referrer" content="no-referrer">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f6f5f2">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -155,7 +155,8 @@
   .stage iframe{width:100%;height:100%;border:0;max-width:1100px}
   .playbig{position:absolute;width:76px;height:76px;border-radius:50%;background:rgba(0,0,0,.55);display:grid;place-items:center;color:#fff;backdrop-filter:blur(6px)}
   .playbig svg{width:34px;height:34px;margin-left:4px}
-  .stage video{max-width:100%;max-height:100%;width:100%;background:#000}
+  .stage video{max-width:100%;max-height:100%;width:100%;height:100%;background:#000;object-fit:contain}
+  .vnote{position:absolute;bottom:18px;left:16px;right:16px;text-align:center;font-size:13px;opacity:.85}
   .stage .lowres{position:absolute;max-width:100%;max-height:100%;object-fit:contain;filter:blur(6px);opacity:.6}
   .nav{position:absolute;top:50%;transform:translateY(-50%);z-index:3;display:none}
   @media(hover:hover){.nav{display:grid}}
@@ -347,6 +348,8 @@ var CONFIG = { tripName: 'Trip Photos', appUrl: location.origin + location.pathn
   function fullUrl(id){ return 'https://lh3.googleusercontent.com/d/' + id + '=w2048'; }
   // Original file, straight from Google (confirm=t skips Drive's "too large to scan" page for big videos)
   function dlUrl(id){ return 'https://drive.usercontent.google.com/download?id=' + id + '&export=download&confirm=t'; }
+  var DRIVE_KEY = 'AIzaSyCD4BEjpH0DKrGb-jJ0xBr_ELvQaZsrz_4';
+  function streamUrl(id){ return 'https://www.googleapis.com/drive/v3/files/' + id + '?alt=media&key=' + DRIVE_KEY; }
   function viewUrl(id){ return 'https://drive.google.com/file/d/' + id + '/view'; }
   function dur(ms){ var s = Math.round(ms / 1000), m = Math.floor(s / 60); s = s % 60; return m + ':' + (s < 10 ? '0' : '') + s; }
   function dayKey(d){ return d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate(); }
@@ -783,8 +786,6 @@ var CONFIG = { tripName: 'Trip Photos', appUrl: location.origin + location.pathn
   var TOUCH = window.matchMedia && matchMedia('(pointer:coarse)').matches;
   function openViewer(i){
     vi = i; show('viewer'); document.body.style.overflow = 'hidden'; slide();
-    // On phones a tapped video opens straight in Google Drive's player (same tap, so it isn't blocked).
-    var it = view[i]; if (TOUCH && it && it.type === 'video') window.open(viewUrl(it.id), '_blank', 'noopener');
   }
   function closeViewer(){ hide('viewer'); $('slide').innerHTML = ''; document.body.style.overflow = ''; vi = -1; viewId = null; }
   function slide(){
@@ -797,12 +798,21 @@ var CONFIG = { tripName: 'Trip Photos', appUrl: location.origin + location.pathn
     if (it.type === 'video') {
       // credentialless: load Drive's player without the viewer's Google cookies. Being signed in to
       // several Google accounts (common on phones) makes the embed show a Google "401" page.
-      if (TOUCH) {
-        // Phones: Google Drive's own player (app or page) starts instantly; the embedded one is slow on mobile.
-        s.innerHTML = '<img class="full" alt="" src="' + thumbUrl(it.id, 1200) + '"><a class="playbig" href="' + viewUrl(it.id) + '" target="_blank" rel="noopener" aria-label="Play video"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></a>';
-      } else {
-        s.innerHTML = '<div class="spin"></div><iframe credentialless src="https://drive.google.com/file/d/' + it.id + '/preview" allow="autoplay; fullscreen" allowfullscreen></iframe>';
-      }
+      // Play inside the app straight from Drive (API key is limited to this website + Drive API).
+      // If this browser can't decode the file (e.g. HEVC on some phones), fall back to Drive's player.
+      var vSlide = vi, poster = thumbUrl(it.id, 1200);
+      s.innerHTML = '<div class="spin"></div><video controls playsinline autoplay preload="auto" poster="' + poster + '"></video>';
+      var vEl = s.querySelector('video'), fellBack = false;
+      var fallback = function(){
+        if (fellBack || vi !== vSlide) return; fellBack = true;
+        if (TOUCH) s.innerHTML = '<img class="full" alt="" src="' + poster + '"><a class="playbig" href="' + viewUrl(it.id) + '" target="_blank" rel="noopener" aria-label="Play in Google Drive"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></a><div class="vnote">This phone can\'t play this video here. Tap to play it in Google Drive.</div>';
+        else s.innerHTML = '<div class="spin"></div><iframe credentialless src="https://drive.google.com/file/d/' + it.id + '/preview" allow="autoplay; fullscreen" allowfullscreen></iframe>';
+      };
+      vEl.onerror = fallback;
+      vEl.onloadedmetadata = function(){ if (!vEl.videoWidth) fallback(); };
+      vEl.onplaying = vEl.oncanplay = function(){ var sp = s.querySelector('.spin'); if (sp) sp.remove(); };
+      vEl.src = streamUrl(it.id);
+      var pr = vEl.play(); if (pr && pr.catch) pr.catch(function(){});
     } else {
       s.innerHTML = '<img class="lowres" src="' + thumbUrl(it.id) + '" alt=""><div class="spin"></div><img class="full" alt="" style="position:relative;opacity:0;transition:opacity .2s">';
       var full = s.querySelector('img.full'), tried = false;
